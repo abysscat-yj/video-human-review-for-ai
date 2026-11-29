@@ -30,7 +30,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-__version__ = "1.3.0"
+__version__ = "1.3.1"
 APP_ID = "video-human-review"
 
 HERE = Path(__file__).resolve().parent
@@ -475,8 +475,11 @@ ADDR_IN_USE = {errno.EADDRINUSE, 48, 98, 10048}
 
 def running_instance(port: int):
     """Return the /api/ping info if this tool is already listening on the port, else None."""
+    # Talk to 127.0.0.1 directly: an http_proxy in the environment (without NO_PROXY) would
+    # otherwise send this to the proxy, the ping fails, and a stale copy is never restarted.
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/ping", timeout=1.5) as r:
+        with opener.open(f"http://127.0.0.1:{port}/api/ping", timeout=1.5) as r:
             info = json.loads(r.read().decode())
         return info if info.get("app") == APP_ID else None
     except Exception:

@@ -198,6 +198,8 @@ const I18N = {
     assetsEmpty: 'No assets yet. Pause on a good frame and press <kbd>A</kbd>, then box what you want to keep.',
     st: { inbox: 'inbox', candidate: 'AI rebuilt it — check', approved: 'approved', rejected: 'rejected' },
     crop: 'Your box', aiRender: 'AI rebuild', pass: 'Approve', fail: 'Reject',
+    notSaved: e => `Not saved: ${e}`,
+    oldServer: v => `The running server is an older version (${v}) and cannot save assets. Close its terminal window and launch the tool again.`,
     failWhy: 'What is off? (the AI fixes it from this)', confirmDelA: n => `Delete asset ${n}?`,
     assetsHandoff: (p, n) => `I collected ${n} asset(s) from this video. They are listed in ${p} (each entry has the boxed crop and the clean full frame in the same folder). Please process the entries whose status is "inbox", and redo the "rejected" ones using the reason in their verdict.`,
     cats: { '物件': 'Object', '布景': 'Set', '天和光': 'Sky & light', '特效': 'Effect', '构图镜头': 'Composition', '字': 'Lettering', '人物': 'Figure' },
@@ -224,6 +226,8 @@ const I18N = {
     assetsEmpty: '还没有素材。暂停在好看的那一帧，按 <kbd>A</kbd>，框出想留下的部分。',
     st: { inbox: '待处理', candidate: 'AI 做好了，请审', approved: '已通过', rejected: '不通过' },
     crop: '你框的', aiRender: 'AI 复现', pass: '通过', fail: '不通过',
+    notSaved: e => `没存上：${e}`,
+    oldServer: v => `后台跑的还是旧版（${v}），存不了素材。关掉审片的终端窗口，重新双击启动。`,
     failWhy: '差在哪？（AI 按这句改）', confirmDelA: n => `删掉素材 ${n}？`,
     assetsHandoff: (p, n) => `从这个视频收了 ${n} 条素材，清单在 ${p}（每条框出的截图和整帧原图在同一个文件夹），请处理状态是 inbox 的；rejected 的按 verdict 里写的理由重做。`,
     cats: { '物件': '物件', '布景': '布景', '天和光': '天和光', '特效': '特效', '构图镜头': '构图镜头', '字': '字', '人物': '人物' },
@@ -259,8 +263,25 @@ let tab = 'notes', assets = [], assetsInfo = {}, collecting = null; // collectin
 const fps = () => info.fps || 30;
 const frameOf = s => Math.floor(s * fps() + 1e-4);
 const fmt = s => { const m = Math.floor(s / 60), r = s - m * 60; return `${m}:${r.toFixed(3).padStart(6, '0')}`; };
-const toast = msg => { const el = $('#toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('show'), 1800); };
-const api = (path, body) => fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang, ...body }) } : undefined).then(r => r.json());
+const toast = (msg, ms = 1800) => { const el = $('#toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('show'), ms); };
+// The oldest server this page works with. Raise it when the page starts calling a new endpoint.
+const MIN_SERVER = '1.3.0';
+const older = (a, b) => { const x = String(a).split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== y[i]) return (x[i] || 0) < y[i]; return false; };
+// A failed request must never look like a save: show the error and stop the caller.
+const api = async (path, body) => {
+  const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang, ...body }) } : undefined);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const msg = t('notSaved', j.error || r.status);
+    toast(msg, 8000);
+    throw new Error(msg);
+  }
+  return j;
+};
+async function checkServer() {
+  const p = await fetch('/api/ping').then(r => r.json()).catch(() => ({}));
+  if (!p.version || older(p.version, MIN_SERVER)) toast(t('oldServer', p.version || '?'), 15000);
+}
 
 $('#langBtn').onclick = async () => {
   lang = lang === 'zh' ? 'en' : 'zh'; localStorage.setItem('vhr-lang', lang); applyLang();
@@ -838,6 +859,7 @@ $('#frameIn').addEventListener('keydown', e => {
 });
 
 applyLang();
+checkServer();
 loadVideos().then(() => {
   // deep links: #v=<path>&t=<seconds>   ·   #v=<path>&note=<n> (jump to a note)   ·   add &edit=1 to open it
   const h = new URLSearchParams(location.hash.slice(1));
