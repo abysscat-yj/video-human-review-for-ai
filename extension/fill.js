@@ -340,7 +340,8 @@
     await step('视频', async () => {
       need(R, '页面');
       return putVideo(F.video, () => [...R.querySelectorAll('input[type=file]')].find(i => /video/.test(i.accept)),
-        () => leafText(R, /^(删除|正在处理文件.*|上传中.*)$/).length);
+        // a big file shows "7%" and "取消上传" while it uploads; putting it in again breaks the upload
+        () => leafText(R, /^(删除|取消上传|\d+%|正在处理文件.*|上传中.*)$/).length);
     });
     const { text, tags } = splitTags(T.body);
     await step('描述', async () => {
@@ -362,15 +363,35 @@
       return `${inp.value.length} 字`;
     });
     if (F['3:4'] || F['4:3']) await step('封面', async wait => {
-      wait('等视频处理完'); back();
+      wait('等视频传完'); back();
+      // while the video uploads, a mask covers the cover cards; if the upload fails the page only
+      // flashes "网络出错" and the mask stays for good, so watch for that instead of waiting an hour
       const busy = () => R.querySelector('.vertical-mask-layer') || leafText(R, /^正在处理文件/).length;
-      need(await waitFor(() => R.querySelector('.vertical-cover-wrap .edit-btn') && !busy(), LONG, 2000), '封面入口');
+      let failed = false, lastPct = '', lastMove = Date.now();
+      const ready = await waitFor(() => {
+        if (leafText(R, /网络出错|上传失败/).length) failed = true;
+        const pct = (leafText(R, /^\d+%$/)[0] || {}).textContent || '';
+        const working = pct || leafText(R, /^(取消上传|正在处理文件.*|上传中.*)$/).length;
+        if (pct !== lastPct || working) { lastPct = pct; lastMove = Date.now(); if (pct) wait('等视频传完 ' + pct); }
+        // a background tab may check only once a minute and miss the flash, so also: mask on, nothing moving for 3 minutes
+        if (busy() && !working && Date.now() - lastMove > 180000) failed = true;
+        return failed || (R.querySelector('.vertical-cover-wrap .edit-btn') && !busy());
+      }, LONG, 2000);
+      if (failed) throw new Error('视频号那边视频没传上（页面报过网络出错），请删掉视频重新上传，再自己换封面');
+      need(ready, '封面入口');
+      // right after processing the page swaps in its own default covers once more, which would
+      // overwrite ours: wait until the card pictures stop changing
+      const CARDS = { '3:4': ['.vertical-cover-wrap', '编辑个人主页卡片'], '4:3': ['.horizon-cover-wrap', '编辑分享卡片'] };
+      const pic = ratio => { const i = R.querySelector(CARDS[ratio][0] + ' img[class*=-img-size]'); return (i && i.src) || ''; };
+      const sig = () => pic('3:4') + '|' + pic('4:3');
+      wait('等页面换好默认封面');
+      let s0 = sig(), since = Date.now();
+      await waitFor(() => { const s = sig(); if (s !== s0) { s0 = s; since = Date.now(); } return s && Date.now() - since > 8000; }, 60000, 1000);
       await front();
       const dlg = title => [...R.querySelectorAll('.weui-desktop-dialog')].filter(vis).find(d => ((d.querySelector('.weui-desktop-dialog__title') || {}).innerText || '').trim() === title);
-      const done = [];
-      for (const [ratio, edit, title] of [['3:4', '.vertical-cover-wrap .edit-btn', '编辑个人主页卡片'], ['4:3', '.horizon-cover-wrap .edit-btn', '编辑分享卡片']]) {
-        if (!F[ratio]) continue;
-        R.querySelector(edit).click();
+      const setOne = async ratio => {
+        const [wrap, title] = CARDS[ratio];
+        R.querySelector(wrap + ' .edit-btn').click();
         // the share card first asks "use this material?" in a popover; take "直接编辑" (edit directly)
         const directBtn = () => [...R.querySelectorAll('button')].find(b => vis(b) && b.innerText.trim() === '直接编辑');
         let d = await waitFor(() => dlg(title) || directBtn(), 8000);
@@ -380,18 +401,51 @@
           d = await waitFor(() => dlg(title), 3000) || directBtn();
         }
         d = need(dlg(title), '「' + title + '」');
-        const inp = need([...d.querySelectorAll('input[type=file][accept*=image]')][0] || [...R.querySelectorAll('input[type=file][accept*=image]')].find(i => vis(i.parentElement)), '封面上传框');
-        putFile(inp, F[ratio], W);
-        await sleep(2500);
-        const crop = await waitFor(() => dlg('裁剪封面图'), 1500);
-        if (crop) { const b = [...crop.querySelectorAll('button')].find(b => /^确[定认]$/.test(b.innerText.trim())); if (b) { b.click(); await sleep(2000); } }
+        // With a long video the dialog loads a strip of video frames and then shows the first one,
+        // replacing a picture put in before that. Wait for the strip, and check afterwards that the
+        // crop area holds our picture (its canvas takes the picture's proportions).
+        await waitFor(() => { const k = [...d.querySelectorAll('img.key-frames')]; return k.length && k.every(i => i.complete); }, 10000, 300);
+        await sleep(800);
+        const aspect = await createImageBitmap(F[ratio]).then(b => b.width / b.height).catch(() => 0);
+        const shown = () => { const c = [...d.querySelectorAll('canvas.cr-image')].find(vis); return c && c.width && c.height ? c.width / c.height : 0; };
+        const isOurs = () => !aspect || !shown() || Math.abs(shown() - aspect) / aspect < 0.03;
+        for (let k = 0; k < 3; k++) {
+          const inp = need([...d.querySelectorAll('input[type=file][accept*=image]')][0] || [...R.querySelectorAll('input[type=file][accept*=image]')].find(i => vis(i.parentElement)), '封面上传框');
+          putFile(inp, F[ratio], W);
+          await sleep(2500);
+          const crop = await waitFor(() => dlg('裁剪封面图'), 1500);
+          if (crop) { const b = [...crop.querySelectorAll('button')].find(b => /^确[定认]$/.test(b.innerText.trim())); if (b) { b.click(); await sleep(2000); } }
+          await sleep(1000);
+          if (isOurs()) break;
+        }
+        if (!isOurs()) throw new Error(ratio + ' 的弹窗里选中的还是视频画面，请手动换');
         const ok = need([...d.querySelectorAll('button')].find(b => vis(b) && b.innerText.trim() === '确认'), '「确认」');
         ok.click();
         await waitFor(() => !dlg(title), 6000);
         await sleep(800);
-        done.push(ratio);
+      };
+      const want = ['3:4', '4:3'].filter(r => F[r]);
+      const mine = {};
+      for (const ratio of want) {
+        const before = pic(ratio);
+        for (let k = 0; k < 2; k++) {
+          await setOne(ratio);
+          if (await waitFor(() => pic(ratio) && pic(ratio) !== before, 8000, 300)) break;
+        }
+        if (pic(ratio) === before) throw new Error(`${ratio} 放进去了，但卡片没变，请手动换`);
+        mine[ratio] = pic(ratio);
       }
-      return done.join(' + ');
+      // check again a little later; put back any card the page changed after us
+      const redone = [];
+      for (let k = 0; k < 2; k++) {
+        await sleep(6000);
+        const lost = want.filter(r => pic(r) !== mine[r]);
+        if (!lost.length) break;
+        for (const ratio of lost) { await setOne(ratio); await sleep(1500); mine[ratio] = pic(ratio); redone.push(ratio); }
+      }
+      const lost = want.filter(r => pic(r) !== mine[r]);
+      if (lost.length) throw new Error(`${lost.join(' + ')} 被页面换回去了，请手动换`);
+      return want.join(' + ') + (redone.length ? `（${[...new Set(redone)].join(' + ')} 被页面换回去过，重放了）` : '');
     });
   }
 
