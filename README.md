@@ -91,6 +91,28 @@ Each entry in `assets.json` records the video path, seconds, frame, fps, the box
 
 **Copy for AI** on the Assets tab copies a line pointing at `assets.json`. How the AI turns an asset into code or a recipe is up to your project; the tool only collects and reviews. After the AI writes back, switch back to the browser window and the list refreshes. Changing only the name, note or category keeps the AI's work; redrawing the box sends the entry back to `inbox`.
 
+## Publish page
+
+Once a video is final, the same title, description, tags and covers have to go into several platforms. Click "Publish" at the top right (or open `#v=<video path>&publish=1`):
+
+- Left: the shared info — title, short title, description, tags, covers, pinned comment.
+- Right: one card per platform, with the shared info assembled the way that platform wants it (some take title, text and topics in a single box), with character counts. Edit the left side and the cards follow; a box you edit on a card stops following until you click "Follow shared".
+- Covers are set per aspect ratio (4:3, 16:9, 3:4); a picture whose real ratio is off is flagged.
+
+The data lives in `<video name>_review/publish/`: `publish.json` is the data, `publish.md` spells out the final text of every box per platform plus absolute file paths. Let your AI draft `publish.json` first ("Ask AI to draft" copies a message that lists the fields), edit it on the page, then click "Confirm · copy for AI": the AI fills in each platform's upload page from `publish.md`, and you press publish yourself.
+
+### Fill in all platforms (Chrome extension)
+
+`extension/` is a Chrome extension. With it installed, "Fill in all platforms" on the publish page (or "Fill this one" on a card) opens the four upload pages in Chrome, puts in the video and covers, fills in the title, description, topics or tags, the WeChat Channels short title and the Bilibili category, and stops there: it never presses publish or save-draft — you check and publish yourself. A small panel in the corner of each upload page lists what went in and what did not, and each card on the publish page shows the same progress.
+
+Install once: open `chrome://extensions`, turn on "Developer mode" (top right), click "Load unpacked" and pick this repository's `extension` folder. Sign in to the four platforms in that Chrome first.
+
+How it works: a hidden extension page reads the video and covers from the review tool on this computer (only `127.0.0.1` / `localhost`; the web pages themselves cannot), hands them to a script in the upload page, which puts the files into the platform's own upload inputs and then types each field in. WeChat Channels renders inside a shadow DOM and runs its code in an iframe, so the script builds the files with that iframe's `File`. When a platform changes its page, the step that no longer works turns red in the panel and the rest still gets filled; finish that one by hand.
+
+It only acts when you press the button; it stores no account data and touches no other sites.
+
+Bilibili, Xiaohongshu, WeChat Channels and Douyin are built in. For other platforms, put a `publish_platforms.json` in the video folder, shaped like `DEFAULT_PLATFORMS` in `video_human_review.py`.
+
 ## What your AI gets
 
 Click **Copy for AI** and paste. The message points to `review.md`, which looks like this:

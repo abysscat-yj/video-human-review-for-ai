@@ -28,6 +28,10 @@
   .vid:hover { background:#2a2d33; }
   .vid.sel { background:#3a2c29; outline:1px solid var(--acc); }
   .vid .dir { color:var(--dim); font-size:11px; }
+  .vid .sz { color:#b9bcc4; }
+  #ctx { position:fixed; z-index:50; background:#2b2e34; border:1px solid var(--line); border-radius:6px; padding:4px; box-shadow:0 6px 20px rgba(0,0,0,.45); display:none; min-width:150px; }
+  #ctx div { padding:5px 10px; border-radius:4px; cursor:pointer; font-size:13px; white-space:nowrap; }
+  #ctx div:hover { background:var(--acc); color:#fff; }
   .vid .cnt { float:right; background:var(--acc); color:#fff; border-radius:9px; padding:0 6px; font-size:11px; }
   #center { display:flex; flex-direction:column; min-width:0; }
   #stage { position:relative; flex:1; background:#000; min-height:0; }
@@ -88,6 +92,53 @@
   .pair figure { margin:0; } .pair figcaption { font-size:11px; color:var(--dim); }
   .pair img { margin-top:2px !important; background:#000; object-fit:contain; max-height:140px; }
   .c .verdict { font-size:12px; color:var(--dim); margin-top:4px; white-space:pre-wrap; }
+  .vid .cnt.pb { background:#3d5a80; margin-left:4px; }
+  .vid .cnt.pb.confirmed { background:#2f6b45; }
+  #pub { display:none; grid-column:2 / 4; flex-direction:column; min-width:0; min-height:0; }
+  #app.pub #center, #app.pub #right { display:none; }
+  #app.pub #pub { display:flex; }
+  #pubHead { display:flex; align-items:center; gap:10px; padding:10px 14px; border-bottom:1px solid var(--line); background:var(--panel); flex-wrap:wrap; }
+  #pubHead .sp { flex:1; }
+  #pubBody { flex:1; overflow:auto; padding:14px; }
+  #pubCols { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); gap:14px; align-items:start; }
+  @media (max-width:1180px) { #pubCols { grid-template-columns:minmax(0,1fr); } }
+  .pcard { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-bottom:14px; }
+  .pcard h3 { margin:0; font-size:15px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .pcard h3 .sp { flex:1; }
+  .pcard h3 a { font-size:12px; font-weight:400; color:#8fb4e8; }
+  .pnote { color:var(--dim); font-size:12px; margin-top:4px; }
+  .fld { margin-top:12px; }
+  .fld .lab { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--dim); margin-bottom:4px; }
+  .fld .lab .sp { flex:1; }
+  .fld .lab b { color:var(--fg); font-weight:600; font-size:13px; }
+  .fld input[type=text], .fld textarea { width:100%; background:#14151a; border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
+  .fld input[type=text]:focus, .fld textarea:focus { border-color:var(--acc); outline:none; }
+  .fld textarea { resize:vertical; min-height:36px; line-height:1.65; display:block; }
+  .cntr { font-variant-numeric:tabular-nums; }
+  .cntr.over { color:#ff7a66; font-weight:600; }
+  .mini { padding:0 8px; font-size:12px; }
+  .ovr { color:#e0b04a; }
+  .cand { border:1px dashed var(--line); border-radius:6px; padding:6px 8px; margin-top:6px; font-size:13px; }
+  .cand .hd { display:flex; align-items:center; gap:8px; color:var(--dim); font-size:12px; }
+  .cand .hd .sp { flex:1; }
+  .cand .tx { white-space:pre-wrap; margin-top:2px; }
+  .covers { display:flex; gap:12px; flex-wrap:wrap; margin-top:10px; }
+  .cov { flex:1 1 200px; min-width:0; }
+  .cov .ph { height:150px; background:#000; border:1px solid var(--line); border-radius:6px; display:flex; align-items:center; justify-content:center; overflow:hidden; color:var(--dim); font-size:12px; }
+  .cov .ph img { max-width:100%; max-height:100%; display:block; }
+  .cov .meta { font-size:12px; color:var(--dim); margin:4px 0; display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  .cov .meta b { color:var(--fg); }
+  .cov .warn, .warn { color:#ff7a66; }
+  .thumbs { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; align-items:flex-end; }
+  .thumbs figure { margin:0; cursor:pointer; }
+  .thumbs img { height:64px; border-radius:4px; border:1px solid var(--line); display:block; background:#000; }
+  .thumbs figcaption { font-size:11px; color:var(--dim); text-align:center; }
+  .st.draft { background:#3d5a80; } .st.confirmed { background:#2f6b45; } .st.none { background:#3a3d44; }
+  .fillst { margin-top:8px; font-size:12px; color:#9ab; white-space:pre-wrap; }
+  .fillst:empty { display:none; }
+  .fillst.done { color:#6c6; } .fillst.bad { color:#ff7a66; }
+  .exthelp { border:1px solid #8a5a12; background:#2a2316; border-radius:8px; padding:10px 12px; margin-bottom:14px; font-size:13px; line-height:1.7; }
+  .exthelp code { background:#14151a; padding:1px 5px; border-radius:4px; word-break:break-all; }
   #toast { position:fixed; left:50%; bottom:30px; transform:translateX(-50%); background:#333; padding:6px 14px; border-radius:6px; opacity:0; transition:opacity .2s; pointer-events:none; }
   #toast.show { opacity:1; }
 </style>
@@ -129,6 +180,7 @@
     <div id="rhead">
       <div style="display:flex;align-items:center;gap:8px">
         <b id="vname">—</b><span style="flex:1"></span>
+        <button id="pubBtn" data-i18n="pubOpen" data-i18n-title="pubOpenTip"></button>
         <button id="copyBtn" data-i18n="copyAI" data-i18n-title="copyTip"></button>
       </div>
       <div class="path" id="rdir"></div>
@@ -170,6 +222,19 @@
     </div>
     <div id="list"></div>
   </div>
+  <div id="pub">
+    <div id="pubHead">
+      <button id="pubBack" data-i18n="pubBack"></button>
+      <b id="pubName"></b><span class="hint" id="pubMeta"></span>
+      <span class="sp"></span>
+      <span class="st" id="pubStatus" style="margin:0"></span>
+      <button id="pubDraft" data-i18n="pubAskDraft" data-i18n-title="pubAskDraftTip"></button>
+      <button id="pubConfirm" data-i18n="pubConfirm" data-i18n-title="pubConfirmTip"></button>
+      <button id="pubFill" class="primary" data-i18n="pubFill" data-i18n-title="pubFillTip"></button>
+    </div>
+    <div id="pubBody"><div id="pubCols"><div id="pubCommon"></div><div id="pubPlats"></div></div></div>
+    <datalist id="pubImages"></datalist>
+  </div>
 </div>
 <div id="toast"></div>
 
@@ -202,6 +267,25 @@ const I18N = {
     oldServer: v => `The running server is an older version (${v}) and cannot save assets. Close its terminal window and launch the tool again.`,
     failWhy: 'What is off? (the AI fixes it from this)', confirmDelA: n => `Delete asset ${n}?`,
     assetsHandoff: (p, n) => `I collected ${n} asset(s) from this video. They are listed in ${p} (each entry has the boxed crop and the clean full frame in the same folder). Please process the entries whose status is "inbox", and redo the "rejected" ones using the reason in their verdict.`,
+    pubOpen: 'Publish', pubOpenTip: 'Titles, descriptions, tags and covers for each platform',
+    pubBack: '← Back to review', pubConfirm: 'Confirm · copy for AI', pubConfirmTip: 'Mark this as final and copy a hand-off message: the AI fills in each upload page, you press publish',
+    pubAskDraft: 'Ask AI to draft', pubAskDraftTip: 'Copy a message asking your AI assistant to draft this page',
+    pubNone: 'nothing yet', pubDraftSt: 'draft', pubConfirmedSt: at => `confirmed ${at}`,
+    pubShared: 'Shared by all platforms', pubSharedNote: 'Edit here and every platform box below follows, unless you changed that box yourself.',
+    pTitle: 'Title', pShort: 'Short title', pDesc: 'Description', pTags: 'Tags (space-separated, no #)', pPinned: 'Pinned comment', pNotes: 'Notes before publishing',
+    pCovers: 'Covers', pCoverPh: 'path of the picture (type to search nearby images)', pNoCover: 'not set',
+    pCopy: 'Copy', pCopyPath: 'Copy path', pReveal: 'Show in folder', vReveal: navigator.platform.startsWith('Mac') ? 'Reveal in Finder' : 'Show in folder', pUse: 'Use this', pOptions: 'Options',
+    pOverridden: 'edited for this platform', pFollow: 'Follow shared', pOpenPage: 'Open upload page ↗',
+    pStates: { '': 'Not filled in', filled: 'Filled in — check and publish', published: 'Published' },
+    pRatioOff: (w, h, r) => `${w}×${h} is not ${r}`, pVideoFile: 'Video file', pPathCopied: 'Path copied', pTextCopied: 'Copied',
+    pubFill: 'Fill in all platforms', pubFillTip: 'Opens each upload page in Chrome and puts in the video, covers, title, text and tags. It never presses publish.',
+    pFillOne: 'Fill this one',
+    fNoExt: d => `The publish-filler Chrome extension is not installed in this browser. Once: open <code>chrome://extensions</code>, turn on “Developer mode” (top right), click “Load unpacked” and choose <code>${d}</code>. Then reload this page.`,
+    fStarting: 'opening the upload page…', fPage: 'upload page open, reading the files…', fRunning: 'filling in…',
+    fClosed: 'tab closed', fErr: e => `could not start: ${e}`,
+    fDone: s => s || 'done — check it and press publish yourself',
+    pubHandoff: p => `The publish info is final: ${p}. Please open each platform's upload page, upload the covers and fill in the title, description and tags exactly as written there (I will drop the video file in myself if you cannot). Do not press publish — tell me when everything is filled in and I will check and publish.`,
+    pubDraftMsg: (v, j) => `Please draft the publish info for ${v} and write it to ${j} (fields: title, shortTitle, desc, tags[], pinned, notes, covers {"4:3","16:9","3:4": image path}, candidates {title:[{text,note}], desc:[{label,text,note}]}). I will edit it on the publish page.`,
     cats: { '物件': 'Object', '布景': 'Set', '天和光': 'Sky & light', '特效': 'Effect', '构图镜头': 'Composition', '字': 'Lettering', '人物': 'Figure' },
   },
   zh: {
@@ -230,6 +314,25 @@ const I18N = {
     oldServer: v => `后台跑的还是旧版（${v}），存不了素材。关掉审片的终端窗口，重新双击启动。`,
     failWhy: '差在哪？（AI 按这句改）', confirmDelA: n => `删掉素材 ${n}？`,
     assetsHandoff: (p, n) => `从这个视频收了 ${n} 条素材，清单在 ${p}（每条框出的截图和整帧原图在同一个文件夹），请处理状态是 inbox 的；rejected 的按 verdict 里写的理由重做。`,
+    pubOpen: '发布页', pubOpenTip: '各平台的标题、简介、标签、封面',
+    pubBack: '← 回到审片', pubConfirm: '定稿，复制给 AI', pubConfirmTip: '标成已定稿，并复制一句交接的话：AI 去各平台发布页填好，你检查后自己点发布',
+    pubAskDraft: '让 AI 起草', pubAskDraftTip: '复制一句话，让 AI 助手把这一页先填上',
+    pubNone: '还没有内容', pubDraftSt: '草稿', pubConfirmedSt: at => `已定稿 ${at}`,
+    pubShared: '通用信息', pubSharedNote: '改这里，右边各平台的框跟着变；某个平台的框你单独改过，就不再跟。',
+    pTitle: '标题', pShort: '短标题', pDesc: '简介', pTags: '标签（空格隔开，不用写 #）', pPinned: '置顶评论', pNotes: '发之前要知道的',
+    pCovers: '封面', pCoverPh: '图片路径（输入文件名可以搜附近的图）', pNoCover: '没选',
+    pCopy: '复制', pCopyPath: '复制路径', pReveal: '在文件夹里显示', vReveal: navigator.platform.startsWith('Mac') ? '在访达中显示' : '在文件夹里显示', pUse: '用这个', pOptions: '备选',
+    pOverridden: '这个平台单独改过', pFollow: '恢复跟随', pOpenPage: '打开发布页 ↗',
+    pStates: { '': '还没填', filled: '已填好，等你检查发布', published: '已发布' },
+    pRatioOff: (w, h, r) => `实际 ${w}×${h}，不是 ${r}`, pVideoFile: '视频文件', pPathCopied: '路径已复制', pTextCopied: '已复制',
+    pubFill: '一键填到各平台', pubFillTip: '在 Chrome 里打开各平台的发布页，放好视频、封面，填好标题、简介、标签。不会点发布。',
+    pFillOne: '只填这个',
+    fNoExt: d => `这个浏览器还没装「发布填写」扩展。装一次就行：打开 <code>chrome://extensions</code>，打开右上角的「开发者模式」，点「加载已解压的扩展程序」，选 <code>${d}</code>，然后刷新这一页。`,
+    fStarting: '正在打开发布页…', fPage: '发布页打开了，正在读视频和封面…', fRunning: '正在填…',
+    fClosed: '标签页关了', fErr: e => `没能开始：${e}`,
+    fDone: s => s || '填好了，检查后自己点发布',
+    pubHandoff: p => `发布信息定稿了，在 ${p}。请按里面每个平台写好的内容，去各平台的发布页上传封面、填好标题简介标签（视频文件你传不了的话我自己拖进去）。不要点发布，都填好了告诉我，我检查后自己发。`,
+    pubDraftMsg: (v, j) => `请给 ${v} 起草发布信息，写到 ${j}（字段：title、shortTitle、desc、tags[]、pinned、notes、covers {"4:3"、"16:9"、"3:4"：图片路径}、candidates {title:[{text,note}]、desc:[{label,text,note}]}）。写好我在发布页上改。`,
     cats: { '物件': '物件', '布景': '布景', '天和光': '天和光', '特效': '特效', '构图镜头': '构图镜头', '字': '字', '人物': '人物' },
   },
 };
@@ -249,6 +352,7 @@ function applyLang() {
   $('#play').textContent = v.paused ? t('play') : t('pause');
   if (cur) { $('#rdir').textContent = t('savedTo') + info.mdPath; renderList(); }
   renderTabs(); renderCats();
+  if (pubOpen && pubData) renderPub();
   renderVideos();
 }
 
@@ -265,7 +369,7 @@ const frameOf = s => Math.floor(s * fps() + 1e-4);
 const fmt = s => { const m = Math.floor(s / 60), r = s - m * 60; return `${m}:${r.toFixed(3).padStart(6, '0')}`; };
 const toast = (msg, ms = 1800) => { const el = $('#toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('show'), ms); };
 // The oldest server this page works with. Raise it when the page starts calling a new endpoint.
-const MIN_SERVER = '1.3.0';
+const MIN_SERVER = '1.5.0';
 const older = (a, b) => { const x = String(a).split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== y[i]) return (x[i] || 0) < y[i]; return false; };
 // A failed request must never look like a save: show the error and stop the caller.
 const api = async (path, body) => {
@@ -304,19 +408,34 @@ function renderVideos() {
     const el = document.createElement('div');
     el.className = 'vid' + (cur === it.path ? ' sel' : '');
     const when = new Date(it.mtime * 1000).toLocaleString(lang === 'zh' ? 'zh-CN' : 'en-US', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-    el.innerHTML = (it.assets ? `<span class="cnt as">${it.assets}</span>` : '') + (it.comments ? `<span class="cnt">${it.comments}</span>` : '') + '<div class="nm"></div><div class="dir"></div>';
+    el.innerHTML = (it.publish ? `<span class="cnt pb ${it.publish}">${lang === 'zh' ? '发' : 'P'}</span>` : '') + (it.assets ? `<span class="cnt as">${it.assets}</span>` : '') + (it.comments ? `<span class="cnt">${it.comments}</span>` : '') + '<div class="nm"></div><div class="dir"></div>';
     el.querySelector('.nm').textContent = parts.at(-1);
-    el.querySelector('.dir').textContent = (parts.length > 1 ? parts.slice(0, -1).join('/') + ' · ' : '') + when;
+    el.querySelector('.dir').textContent = (parts.length > 1 ? parts.slice(0, -1).join('/') + ' · ' : '') + when + ' · ';
+    if (it.size != null) el.querySelector('.dir').appendChild(Object.assign(document.createElement('span'), { className: 'sz', textContent: fmtSize(it.size) }));
     el.onclick = () => openVideo(it.path);
+    el.oncontextmenu = e => { e.preventDefault(); showCtx(e, [[t('vReveal'), () => api('/api/reveal', { video: it.path, path: it.path })], [t('pCopyPath'), () => navigator.clipboard.writeText(it.path)]]); };
     box.appendChild(el);
   }
 }
 $('#filter').oninput = renderVideos;
+function fmtSize(b) { return b >= 1e9 ? (b / 1e9).toFixed(2) + ' GB' : b >= 1e6 ? (b / 1e6).toFixed(b >= 1e8 ? 0 : 1) + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' KB'; }
+function showCtx(e, items) {
+  let m = $('#ctx'); if (!m) { m = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'ctx' })); }
+  m.innerHTML = '';
+  for (const [label, fn] of items) m.appendChild(Object.assign(document.createElement('div'), { textContent: label, onclick: () => { hideCtx(); fn(); } }));
+  m.style.display = 'block';
+  m.style.left = Math.min(e.clientX, innerWidth - m.offsetWidth - 4) + 'px';
+  m.style.top = Math.min(e.clientY, innerHeight - m.offsetHeight - 4) + 'px';
+}
+function hideCtx() { const m = $('#ctx'); if (m) m.style.display = 'none'; }
+addEventListener('mousedown', e => { if (!e.target.closest('#ctx')) hideCtx(); });
+addEventListener('blur', hideCtx); addEventListener('keydown', e => { if (e.key === 'Escape') hideCtx(); }, true);
 
 async function openVideo(path, at) {
   if (composing) cancelCompose();
   if (collecting) cancelCollect();
-  cur = path; history.replaceState(null, '', location.pathname + location.search + '#v=' + encodeURIComponent(path));
+  if (pubOpen) await flushPub();
+  cur = path; setHash();
   info = await api('/api/info?v=' + encodeURIComponent(path));
   comments = info.comments || [];
   $('#general').value = info.general || '';
@@ -327,6 +446,7 @@ async function openVideo(path, at) {
   if (at != null) v.addEventListener('loadedmetadata', () => seek(at), { once: true });
   await loadAssets();
   renderVideos(); renderList(); renderMarkers();
+  if (pubOpen) await openPublish();
 }
 
 // ---------- playback ----------
@@ -818,11 +938,268 @@ function renderAssets() {
   });
 }
 // the AI writes back into assets.json while the tool is open; pick that up when the window comes back
-addEventListener('focus', async () => { if (cur && !collecting) { await loadAssets(); if (tab === 'assets') renderList(); renderMarkers(); } });
+addEventListener('focus', async () => { if (cur && !collecting) { await loadAssets(); if (tab === 'assets') renderList(); renderMarkers(); } reloadPub(); });
+
+// ---------- publish page ----------
+// The AI drafts <review folder>/publish/publish.json, the person edits it here, "Confirm" hands it back.
+let pubOpen = false, pubData = null, pubDirty = false, pubTimer = null;
+const L = o => (o && (o[lang] || o.en || o.zh)) || '';
+const chars = s => [...(s || '')].length;
+const el = (tag, props = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, val] of Object.entries(props)) k in e ? e[k] = val : e.setAttribute(k, val);
+  e.append(...kids.filter(k => k != null));
+  return e;
+};
+const autoH = ta => { ta.style.height = 'auto'; ta.style.height = Math.min(560, ta.scrollHeight + 2) + 'px'; };
+const copyText = async (text, msg) => { try { await navigator.clipboard.writeText(text); toast(msg || t('pTextCopied')); } catch { prompt('', text); } };
+const absPath = p => !p ? '' : (/^(\/|[A-Za-z]:)/.test(p) ? p : pubData.root + '/' + p);
+const fileUrl = p => '/file?p=' + encodeURIComponent(p);
+function setHash() {
+  history.replaceState(null, '', location.pathname + location.search + (cur ? '#v=' + encodeURIComponent(cur) + (pubOpen ? '&publish=1' : '') : ''));
+}
+
+async function openPublish() {
+  if (!cur) return;
+  if (composing) cancelCompose();
+  if (collecting) cancelCollect();
+  v.pause();
+  pubData = await api('/api/publish?v=' + encodeURIComponent(cur));
+  pubOpen = true; pubDirty = false;
+  $('#app').classList.add('pub'); setHash(); renderPub();
+}
+async function closePublish() {
+  await flushPub();
+  pubOpen = false; $('#app').classList.remove('pub'); setHash(); layoutOverlay();
+}
+// content edits send a confirmed page back to draft; ticking "published" does not
+function touchPub(content = true) {
+  if (content) pubData.publish.status = 'draft';
+  pubDirty = true; renderPubStatus();
+  clearTimeout(pubTimer); pubTimer = setTimeout(flushPub, 500);
+}
+async function flushPub() {
+  clearTimeout(pubTimer);
+  if (!pubDirty || !pubData) return;
+  pubDirty = false;
+  const sent = pubData;
+  const r = await api('/api/publish', { video: sent.videoRel, publish: sent.publish });
+  sent.final = r.final; sent.auto = r.auto; sent.exists = true;
+  sent.publish.confirmedAt = r.publish.confirmedAt; sent.publish.lang = r.publish.lang; sent.publish.tags = r.publish.tags;
+  if (sent === pubData) { refreshFinal(); renderPubStatus(); }
+  const it = videos.find(x => x.path === sent.videoRel);
+  if (it && it.publish !== r.publish.status) { it.publish = r.publish.status; renderVideos(); }
+}
+// the AI may rewrite publish.json while this page is open; pick it up when the window comes back
+async function reloadPub() {
+  if (!pubOpen || !pubData || pubDirty) return;
+  const fresh = await api('/api/publish?v=' + encodeURIComponent(pubData.videoRel));
+  if (pubDirty || fresh.videoRel !== pubData.videoRel) return;
+  if (JSON.stringify(fresh.publish) === JSON.stringify(pubData.publish) && fresh.exists === pubData.exists) return;
+  const y = $('#pubBody').scrollTop;
+  pubData = fresh; renderPub(); $('#pubBody').scrollTop = y;
+}
+function pubEmpty() {
+  const p = pubData.publish;
+  return !pubData.exists && !p.title && !p.desc && !p.tags.length;
+}
+function renderPubStatus() {
+  const p = pubData.publish, s = $('#pubStatus');
+  const none = pubEmpty() && !pubDirty;
+  s.className = 'st ' + (none ? 'none' : p.status === 'confirmed' ? 'confirmed' : 'draft');
+  s.textContent = none ? t('pubNone') : p.status === 'confirmed' ? t('pubConfirmedSt', p.confirmedAt || '') : t('pubDraftSt');
+}
+function counter(text, f) {
+  const n = chars(text), span = el('span', { className: 'cntr' });
+  span.textContent = f.max ? `${n}/${f.max}` : String(n);
+  if ((f.max && n > f.max) || (f.min && n && n < f.min)) span.classList.add('over');
+  return span;
+}
+// one labelled box; returns {wrap, input, lab}
+function pubField({ label, value, multi, f = {}, ph, onInput, rows }) {
+  const input = multi ? el('textarea', { value: value || '', rows: rows || 2, placeholder: ph || '' })
+                      : el('input', { type: 'text', value: value || '', placeholder: ph || '' });
+  const lab = el('div', { className: 'lab' }, el('b', {}, label));
+  let cnt = counter(value, f); lab.append(cnt, el('span', { className: 'sp' }));
+  input.addEventListener('input', () => {
+    const c2 = counter(input.value, f); cnt.replaceWith(c2); cnt = c2;
+    if (multi) autoH(input);
+    onInput(input.value);
+  });
+  const wrap = el('div', { className: 'fld' }, lab, input);
+  wrap.recount = () => { const c2 = counter(input.value, f); cnt.replaceWith(c2); cnt = c2; if (multi) autoH(input); };
+  return { wrap, input, lab };
+}
+function coverSlot(ratio) {
+  const p = pubData.publish, path = (p.covers || {})[ratio] || '';
+  const ph = el('div', { className: 'ph' }), meta = el('div', { className: 'meta' }, el('b', {}, ratio));
+  const dims = el('span'); meta.append(dims);
+  if (path) {
+    const img = el('img', { src: fileUrl(path) + '&_=' + (Date.now() % 100000) });
+    img.onload = () => {
+      const [a, b] = ratio.split(':').map(Number), off = Math.abs(img.naturalWidth / img.naturalHeight / (a / b) - 1) > 0.02;
+      dims.textContent = off ? t('pRatioOff', img.naturalWidth, img.naturalHeight, ratio) : `${img.naturalWidth}×${img.naturalHeight}`;
+      dims.className = off ? 'warn' : '';
+    };
+    img.onerror = () => { ph.textContent = '?'; dims.textContent = 'not found'; dims.className = 'warn'; };
+    ph.append(img);
+    meta.append(el('span', { className: 'sp', style: 'flex:1' }),
+      el('button', { className: 'mini', textContent: t('pCopyPath'), onclick: () => copyText(absPath(path), t('pPathCopied')) }),
+      el('button', { className: 'mini', textContent: t('pReveal'), onclick: () => api('/api/reveal', { video: pubData.videoRel, path }) }));
+  } else ph.textContent = t('pNoCover');
+  const input = el('input', { type: 'text', value: path, placeholder: t('pCoverPh') });
+  input.setAttribute('list', 'pubImages');
+  input.addEventListener('change', () => {
+    p.covers = p.covers || {};
+    const val = input.value.trim();
+    if (val) p.covers[ratio] = val; else delete p.covers[ratio];
+    touchPub(); renderPub();
+  });
+  return el('div', { className: 'cov fld', style: 'margin-top:0' }, ph, meta, input);
+}
+function renderPub() {
+  const d = pubData, p = d.publish, vi = d.video || {};
+  $('#pubName').textContent = d.videoRel.split('/').at(-1);
+  $('#pubMeta').textContent = [vi.width ? `${vi.width}×${vi.height}` : '', vi.duration ? fmt(vi.duration).replace(/\.\d+$/, '') : '', vi.size ? `${Math.round(vi.size / 1e6)} MB` : ''].filter(Boolean).join(' · ');
+  $('#pubDraft').style.display = pubEmpty() ? '' : 'none';
+  renderPubStatus();
+  $('#pubImages').replaceChildren(...(d.images || []).map(x => el('option', { value: x })));
+
+  // ---- shared fields
+  const common = el('div', { className: 'pcard' }, el('h3', {}, t('pubShared')), el('div', { className: 'pnote' }, t('pubSharedNote')));
+  const cands = (list, apply) => (list || []).filter(c => c && c.text).map(c => el('div', { className: 'cand' },
+    el('div', { className: 'hd' }, el('span', {}, [c.label, c.note].filter(Boolean).join(' · ') || t('pOptions')), el('span', { className: 'sp' }),
+      el('button', { className: 'mini', textContent: t('pUse'), onclick: () => { apply(c.text); touchPub(); renderPub(); } })),
+    el('div', { className: 'tx' }, c.text)));
+  const fTitle = pubField({ label: t('pTitle'), value: p.title, onInput: x => { p.title = x; touchPub(); } });
+  const fShort = pubField({ label: t('pShort'), value: p.shortTitle, onInput: x => { p.shortTitle = x; touchPub(); } });
+  const fDesc = pubField({ label: t('pDesc'), value: p.desc, multi: true, rows: 5, onInput: x => { p.desc = x; touchPub(); } });
+  const fTags = pubField({ label: t('pTags'), value: (p.tags || []).join(' '), onInput: x => { p.tags = x.split(/[\s,，、#＃]+/).filter(Boolean); touchPub(); } });
+  common.append(fTitle.wrap, ...cands((p.candidates || {}).title, x => p.title = x), fShort.wrap,
+    fDesc.wrap, ...cands((p.candidates || {}).desc, x => p.desc = x), fTags.wrap);
+
+  const ratios = []; d.platforms.forEach(pl => (pl.covers || []).forEach(r => ratios.includes(r) || ratios.push(r)));
+  const covers = el('div', { className: 'pcard' }, el('h3', {}, t('pCovers')), el('div', { className: 'covers' }, ...ratios.map(coverSlot)));
+  if (vi.abs) covers.append(el('div', { className: 'cov', style: 'margin-top:12px' }, el('div', { className: 'meta' }, el('b', {}, t('pVideoFile')),
+    el('span', { style: 'word-break:break-all' }, d.videoRel), el('span', { style: 'flex:1' }),
+    el('button', { className: 'mini', textContent: t('pCopyPath'), onclick: () => copyText(vi.abs, t('pPathCopied')) }),
+    el('button', { className: 'mini', textContent: t('pReveal'), onclick: () => api('/api/reveal', { video: d.videoRel, path: d.videoRel }) }))));
+
+  const extra = el('div', { className: 'pcard' });
+  const fPinned = pubField({ label: t('pPinned'), value: p.pinned, multi: true, rows: 3, onInput: x => { p.pinned = x; touchPub(); } });
+  fPinned.lab.append(el('button', { className: 'mini', textContent: t('pCopy'), onclick: () => copyText(fPinned.input.value) }));
+  fPinned.wrap.style.marginTop = '0';
+  const fNotes = pubField({ label: t('pNotes'), value: p.notes, multi: true, rows: 3, onInput: x => { p.notes = x; touchPub(); } });
+  extra.append(fPinned.wrap, fNotes.wrap);
+  $('#pubCommon').replaceChildren(common, covers, extra);
+
+  // ---- one card per platform
+  $('#pubPlats').replaceChildren(...d.platforms.map(pl => {
+    p.platforms = p.platforms || {};
+    const st = () => (p.platforms[pl.id] = p.platforms[pl.id] || {});
+    const state = el('select', {}, ...Object.entries(t('pStates')).map(([k, name]) => el('option', { value: k, textContent: name })));
+    state.value = st().state || '';
+    state.onchange = () => { st().state = state.value; touchPub(false); };
+    const card = el('div', { className: 'pcard' }, el('h3', {}, L(pl.name), pl.url ? el('a', { href: pl.url, target: '_blank', rel: 'noopener', textContent: t('pOpenPage') }) : null, el('span', { className: 'sp' }),
+      el('button', { className: 'mini', textContent: t('pFillOne'), onclick: () => startFill([pl.id]) }), state));
+    const fs = fillState[pl.id];
+    card.append(el('div', { className: 'fillst' + (fs ? ' ' + fs.cls : ''), id: 'fillst-' + pl.id, textContent: fs ? fs.text : '' }));
+    for (const f of pl.fields || []) {
+      const ovr = el('span', { className: 'ovr' }), back = el('button', { className: 'mini', textContent: t('pFollow') });
+      const mark = () => { const on = typeof (st().overrides || {})[f.key] === 'string'; ovr.textContent = on ? t('pOverridden') : ''; back.style.display = on ? '' : 'none'; };
+      const fld = pubField({ label: L(f.label), value: d.final[pl.id][f.key], multi: true, rows: 1, f, onInput: x => {
+        const o = (st().overrides = st().overrides || {});
+        if (!x.trim() || x === d.auto[pl.id][f.key]) delete o[f.key]; else o[f.key] = x;
+        mark(); touchPub();
+      } });
+      back.onclick = () => { delete (st().overrides || {})[f.key]; fld.input.value = d.auto[pl.id][f.key]; fld.wrap.recount(); mark(); touchPub(); };
+      fld.lab.append(ovr, back, el('button', { className: 'mini', textContent: t('pCopy'), onclick: () => copyText(fld.input.value) }));
+      fld.input.dataset.pf = pl.id + '/' + f.key; fld.input._recount = fld.wrap.recount; fld.input._mark = mark;
+      mark(); card.append(fld.wrap);
+    }
+    if ((pl.covers || []).length) card.append(el('div', { className: 'thumbs' }, ...pl.covers.map(r => {
+      const path = (p.covers || {})[r];
+      return el('figure', { title: t('pCopyPath'), onclick: () => path && copyText(absPath(path), t('pPathCopied')) },
+        path ? el('img', { src: fileUrl(path), loading: 'lazy' }) : el('div', { className: 'warn', style: 'font-size:12px;padding:20px 8px', textContent: t('pNoCover') }),
+        el('figcaption', {}, r));
+    })));
+    return card;
+  }));
+  document.querySelectorAll('#pub textarea').forEach(autoH);
+}
+// after a save the server sends back every platform box; update the ones the person is not typing in
+function refreshFinal() {
+  document.querySelectorAll('#pubPlats textarea[data-pf]').forEach(ta => {
+    const [pid, key] = ta.dataset.pf.split('/');
+    if (document.activeElement === ta) return;
+    const val = pubData.final[pid][key];
+    if (ta.value !== val) { ta.value = val; ta._recount(); }
+    ta._mark();
+  });
+}
+$('#pubBtn').onclick = openPublish;
+$('#pubBack').onclick = closePublish;
+$('#pubDraft').onclick = () => copyText(t('pubDraftMsg', pubData.video.abs, pubData.jsonPath), t('copied'));
+$('#pubConfirm').onclick = async () => {
+  if (!pubData) return;
+  pubData.publish.status = 'confirmed'; delete pubData.publish.confirmedAt;
+  pubDirty = true; await flushPub();
+  copyText(t('pubHandoff', pubData.mdPath), t('copied'));
+};
+// ---- "fill in all platforms": handled by the Chrome extension in extension/ (bridge.js talks to this page)
+const fillState = {};
+let fillReq = 0;
+function showFill(pid) {
+  const fs = fillState[pid], box = document.getElementById('fillst-' + pid);
+  if (!box || !fs) return;
+  box.className = 'fillst' + (fs.cls ? ' ' + fs.cls : '');
+  box.textContent = fs.text;
+}
+function setFill(pid, text, cls = '') {
+  const fs = (fillState[pid] = fillState[pid] || { steps: {} });
+  fs.text = text; fs.cls = cls; showFill(pid);
+}
+async function startFill(ids) {
+  if (!pubData) return;
+  if (!document.documentElement.dataset.hcvFill) {
+    if (!$('#pubBody .exthelp')) $('#pubBody').prepend(el('div', { className: 'exthelp', innerHTML: t('fNoExt', pubData.extDir) }));
+    $('#pubBody').scrollTop = 0;
+    return;
+  }
+  $('#pubBody .exthelp')?.remove();
+  if (pubData.publish.status !== 'confirmed') { pubData.publish.status = 'confirmed'; delete pubData.publish.confirmedAt; pubDirty = true; }
+  await flushPub();
+  ids = ids || pubData.platforms.map(p => p.id);
+  for (const id of ids) { fillState[id] = { steps: {} }; setFill(id, t('fStarting')); }
+  window.postMessage({ hcvFill: 'start', req: ++fillReq, video: pubData.videoRel, platforms: ids, lang }, location.origin);
+}
+addEventListener('message', e => {
+  const m = e.data;
+  if (e.source !== window || !m || typeof m !== 'object' || !m.hcvFill || !pubData) return;
+  if (m.hcvFill === 'started' && m.error) {
+    for (const [id, fs] of Object.entries(fillState)) if (fs.text === t('fStarting')) setFill(id, t('fErr', m.error), 'bad');
+    return;
+  }
+  if (m.hcvFill !== 'progress' || m.video !== pubData.videoRel) return;
+  const pid = m.platform, fs = (fillState[pid] = fillState[pid] || { steps: {} });
+  if (m.status === 'page') setFill(pid, t('fPage'));
+  else if (m.status === 'running') setFill(pid, t('fRunning'));
+  else if (m.status === 'step') { fs.steps[m.step] = m.note; setFill(pid, Object.entries(fs.steps).map(([k, v]) => `${k} ${v}`).join(' · ')); }
+  else if (m.status === 'closed') setFill(pid, t('fClosed'), 'bad');
+  else if (m.status === 'done') {
+    setFill(pid, Object.entries(fs.steps).map(([k, v]) => `${k} ${v}`).join(' · ') + '\n' + t('fDone', m.summary), m.note ? 'bad' : 'done');
+    const st = (pubData.publish.platforms = pubData.publish.platforms || {});
+    st[pid] = st[pid] || {};
+    if (!st[pid].state) { st[pid].state = 'filled'; touchPub(false); renderPub(); }
+  }
+});
+$('#pubFill').onclick = () => startFill();
+addEventListener('beforeunload', () => { if (pubDirty && pubData) navigator.sendBeacon('/api/publish', new Blob([JSON.stringify({ lang, video: pubData.videoRel, publish: pubData.publish })], { type: 'application/json' })); });
 
 // ---------- keyboard ----------
 addEventListener('keydown', e => {
   const typing = ['TEXTAREA', 'INPUT', 'SELECT'].includes(document.activeElement.tagName);
+  if (pubOpen) return;
   if (collecting) {
     if (e.key === 'Escape') { e.preventDefault(); cancelCollect(); }
     else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); saveCollect(); }
@@ -861,9 +1238,10 @@ $('#frameIn').addEventListener('keydown', e => {
 applyLang();
 checkServer();
 loadVideos().then(() => {
-  // deep links: #v=<path>&t=<seconds>   ·   #v=<path>&note=<n> (jump to a note)   ·   add &edit=1 to open it
+  // deep links: #v=<path>&t=<seconds>   ·   #v=<path>&note=<n> (jump to a note)   ·   add &edit=1 to open it   ·   #v=<path>&publish=1 (publish page)
   const h = new URLSearchParams(location.hash.slice(1));
   if (!h.get('v')) return;
+  if (h.get('publish')) pubOpen = true;
   openVideo(h.get('v'), h.get('t') != null ? parseFloat(h.get('t')) : null).then(() => {
     const n = h.get('note'); if (!n) return;
     const c = comments.find(x => parseInt(x.id, 10) === parseInt(n, 10)); if (!c) return;

@@ -30,7 +30,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-__version__ = "1.3.1"
+__version__ = "1.5.0"
 APP_ID = "video-human-review"
 
 HERE = Path(__file__).resolve().parent
@@ -162,8 +162,10 @@ def list_videos():
                     n = len(json.loads(cj.read_text("utf-8"))["comments"])
                 except Exception:
                     pass
-            items.append({"path": rel(p), "mtime": p.stat().st_mtime, "comments": n,
-                          "assets": len(load_assets(p)) if (review_dir(p) / "assets").exists() else 0})
+            st = p.stat()
+            items.append({"path": rel(p), "mtime": st.st_mtime, "size": st.st_size, "comments": n,
+                          "assets": len(load_assets(p)) if (review_dir(p) / "assets").exists() else 0,
+                          "publish": publish_status(p)})
     items.sort(key=lambda x: -x["mtime"])
     return items
 
@@ -347,6 +349,247 @@ def post_asset(video: Path, route: str, body: dict) -> dict:
     return assets_payload(video, items)
 
 
+# ---------------------------------------------------------------- publish page
+# One video, several platforms. Everything lives in <review folder>/publish/:
+#   publish.json  the data. An AI assistant drafts it, the person edits it on the publish page.
+#   publish.md    the same thing spelled out per platform (final text of every box, absolute
+#                 file paths), which is what the AI reads when it fills in the upload pages.
+# Shared fields: title, shortTitle, desc, tags, pinned, notes, covers {"4:3": path, ...},
+# candidates {"title": [{"text", "note"}], "desc": [{"label", "text", "note"}]}.
+# Per platform: platforms[id] = {"overrides": {field: text}, "state": "" | "filled" | "published", "url": ""}.
+# A platform box is its template filled from the shared fields unless the person typed an override.
+# A field may set "maxTags": only that many tags (the first ones) go into its {tags_hash} / {tags_space}.
+# Put a publish_platforms.json (same shape as DEFAULT_PLATFORMS) in the video folder to use other platforms.
+IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp"}
+SENTENCE_END = "。！？…!?.~～」”’）)"
+PUB_STATES = ("", "filled", "published")
+_ONE_BOX = "{title_sentence}\n{desc}\n\n{tags_hash}"
+DEFAULT_PLATFORMS = [
+    {"id": "bilibili", "name": {"zh": "B 站", "en": "Bilibili"},
+     "url": "https://member.bilibili.com/platform/upload/video/frame", "covers": ["16:9", "4:3"],
+     "fields": [
+         {"key": "title", "label": {"zh": "标题", "en": "Title"}, "tpl": "{title}", "max": 80},
+         {"key": "desc", "label": {"zh": "简介", "en": "Description"}, "tpl": "{desc}", "max": 2000},
+         {"key": "tags", "label": {"zh": "标签（一个一个回车，最多 10 个）", "en": "Tags (enter one at a time, 10 at most)"}, "tpl": "{tags_space}", "maxTags": 10},
+         {"key": "category", "label": {"zh": "分区（一级分区的名字，如「知识」；空着就不动）", "en": "Category (top-level name; empty leaves the page's choice)"}, "tpl": ""},
+     ]},
+    {"id": "xiaohongshu", "name": {"zh": "小红书", "en": "Xiaohongshu"},
+     "url": "https://creator.xiaohongshu.com/publish/publish", "covers": ["4:3"],
+     "fields": [
+         {"key": "title", "label": {"zh": "标题", "en": "Title"}, "tpl": "{title}", "max": 20},
+         {"key": "body", "label": {"zh": "正文和话题", "en": "Body and topics"}, "tpl": "{desc}\n\n{tags_hash}", "max": 1000},
+     ]},
+    {"id": "channels", "name": {"zh": "视频号", "en": "WeChat Channels"},
+     "url": "https://channels.weixin.qq.com/platform/post/create", "covers": ["4:3", "3:4"],
+     "fields": [
+         {"key": "body", "label": {"zh": "描述（标题、简介、话题同一个框）", "en": "Description (title, text and topics in one box)"}, "tpl": _ONE_BOX, "max": 1000},
+         {"key": "shortTitle", "label": {"zh": "短标题", "en": "Short title"}, "tpl": "{shortTitle}", "min": 6, "max": 16},
+     ]},
+    {"id": "douyin", "name": {"zh": "抖音", "en": "Douyin"},
+     "url": "https://creator.douyin.com/creator-micro/content/upload", "covers": ["4:3", "3:4"],
+     "fields": [
+         {"key": "title", "label": {"zh": "作品标题（描述框的第一行）", "en": "Title (first line of the description box)"}, "tpl": "{title}", "max": 30},
+         {"key": "body", "label": {"zh": "作品简介和话题（最多 5 个话题）", "en": "Text and topics (5 topics at most)"}, "tpl": "{desc}\n\n{tags_hash}", "max": 1000, "maxTags": 5},
+     ]},
+]
+PUB_TEXT = {
+    "en": {"title": "Publish info: {name}", "status": "Status", "draft": "draft (not confirmed yet)",
+           "confirmed": "confirmed {at}", "video": "Video", "covers": "Covers", "missing": "(not set)",
+           "state": {"": "not filled in yet", "filled": "filled in, waiting for the person to check and publish", "published": "published"},
+           "page": "Upload page", "needs": "Covers this platform asks for", "pinned": "Pinned comment",
+           "notes": "Notes before publishing", "empty": "(empty)", "sep": ": ",
+           "rule": "For the AI: fill in the upload pages only when the status is confirmed. Never press the publish button; the person does that."},
+    "zh": {"title": "发布信息：{name}", "status": "状态", "draft": "草稿（还没定稿）",
+           "confirmed": "已定稿 {at}", "video": "视频", "covers": "封面", "missing": "（没选）",
+           "state": {"": "还没填", "filled": "已填好，等本人检查后发布", "published": "已发布"},
+           "page": "发布页", "needs": "这个平台要的封面", "pinned": "置顶评论",
+           "notes": "发之前要知道的", "empty": "（空）", "sep": "：",
+           "rule": "给 AI：状态是「已定稿」才去各平台的发布页填；发布按钮不要点，留给本人。"},
+}
+
+
+def publish_dir(video: Path) -> Path:
+    return review_dir(video) / "publish"
+
+
+def load_platforms() -> list:
+    f = ROOT / "publish_platforms.json"
+    if f.exists():
+        try:
+            d = json.loads(f.read_text("utf-8"))
+            if isinstance(d, list) and d:
+                return d
+        except Exception:
+            pass
+    return DEFAULT_PLATFORMS
+
+
+def norm_tags(x) -> list:
+    if isinstance(x, str):
+        x = re.split(r"[\s,，、#＃]+", x)
+    out = []
+    for t in x or []:
+        t = str(t).strip().lstrip("#＃").strip()
+        if t and t not in out:
+            out.append(t)
+    return out
+
+
+def load_publish(video: Path) -> dict:
+    pub = {"status": "draft", "title": "", "shortTitle": "", "desc": "", "tags": [], "pinned": "",
+           "notes": "", "covers": {}, "candidates": {}, "platforms": {}}
+    f = publish_dir(video) / "publish.json"
+    if f.exists():
+        d = json.loads(f.read_text("utf-8"))  # a broken file is reported, never silently replaced
+        if not isinstance(d, dict):
+            raise ValueError("publish.json must be an object")
+        pub.update(d)
+    pub["tags"] = norm_tags(pub.get("tags"))
+    for k in ("covers", "candidates", "platforms"):
+        if not isinstance(pub.get(k), dict):
+            pub[k] = {}
+    return pub
+
+
+def fill_template(tpl: str, pub: dict, max_tags=None) -> str:
+    title = str(pub.get("title") or "").strip()
+    stop = "。" if re.search(r"[぀-鿿]", title) else "."
+    tags = norm_tags(pub.get("tags"))[:max_tags or None]
+    vals = {
+        "title": title,
+        "title_sentence": title if not title or title[-1] in SENTENCE_END else title + stop,
+        "desc": str(pub.get("desc") or "").strip(),
+        "shortTitle": str(pub.get("shortTitle") or "").strip(),
+        "pinned": str(pub.get("pinned") or "").strip(),
+        "tags_hash": " ".join("#" + t for t in tags),
+        "tags_space": " ".join(tags),
+    }
+    out = re.sub(r"\{(\w+)\}", lambda m: vals.get(m.group(1), m.group(0)), tpl)
+    return re.sub(r"\n{3,}", "\n\n", out).strip()
+
+
+def compose(pub: dict, plats: list, with_overrides=True) -> dict:
+    out = {}
+    for p in plats:
+        ov = ((pub.get("platforms") or {}).get(p["id"]) or {}).get("overrides") or {}
+        out[p["id"]] = {}
+        for f in p.get("fields", []):
+            o = ov.get(f["key"]) if with_overrides else None
+            out[p["id"]][f["key"]] = o if isinstance(o, str) and o.strip() else fill_template(f.get("tpl", ""), pub, f.get("maxTags"))
+    return out
+
+
+def abs_of(p: str) -> str:
+    return str((ROOT / p).resolve()) if p else ""
+
+
+def fence(text: str) -> list:
+    return ["````text", text, "````", ""]
+
+
+def write_publish_md(video: Path, pub: dict, plats: list):
+    T = PUB_TEXT.get(pub.get("lang"), PUB_TEXT["en"])
+    sep, final = T["sep"], compose(pub, plats)
+    covers = pub.get("covers") or {}
+    info = probe(video)
+    size = f"{video.stat().st_size / 1e6:.0f} MB"
+    dims = f"{info['width']}×{info['height']}, " if info.get("width") else ""
+    status = T["confirmed"].format(at=pub.get("confirmedAt", "")) if pub.get("status") == "confirmed" else T["draft"]
+    lines = ["# " + T["title"].format(name=video.name), "",
+             f"- {T['status']}{sep}{status}",
+             f"- {T['video']}{sep}`{video}` ({dims}{fmt_time(info.get('duration', 0))}, {size})"]
+    ratios = []
+    for p in plats:
+        ratios += [r for r in p.get("covers", []) if r not in ratios]
+    for r in ratios:
+        lines.append(f"- {T['covers']} {r}{sep}" + (f"`{abs_of(covers.get(r))}`" if covers.get(r) else T["missing"]))
+    lines += ["", T["rule"], ""]
+    for p in plats:
+        st = (pub.get("platforms") or {}).get(p["id"]) or {}
+        name = p["name"].get(pub.get("lang")) or p["name"].get("en") or p["id"]
+        lines += [f"## {name}", "",
+                  f"- {T['page']}{sep}{p.get('url', '')}",
+                  f"- {T['status']}{sep}{T['state'].get(st.get('state', ''), st.get('state', ''))}" + (f" {st['url']}" if st.get("url") else "")]
+        if p.get("covers"):
+            lines.append(f"- {T['needs']}{sep}" + "; ".join(
+                f"{r} `{abs_of(covers.get(r))}`" if covers.get(r) else f"{r} {T['missing']}" for r in p["covers"]))
+        lines.append("")
+        for f in p.get("fields", []):
+            label = f["label"].get(pub.get("lang")) or f["label"].get("en") or f["key"]
+            lines += [f"### {label}", ""] + fence(final[p["id"]][f["key"]] or T["empty"])
+    if str(pub.get("pinned") or "").strip():
+        lines += [f"## {T['pinned']}", ""] + fence(pub["pinned"].strip())
+    if str(pub.get("notes") or "").strip():
+        lines += [f"## {T['notes']}", "", pub["notes"].strip(), ""]
+    (publish_dir(video) / "publish.md").write_text("\n".join(lines), "utf-8")
+
+
+def nearby_images(video: Path) -> list:
+    """Images the person may want as covers: everything near the video, cover folders first."""
+    base = video.parent.parent if video.parent != ROOT else ROOT
+    found = []
+    for dirpath, dirnames, filenames in os.walk(base):
+        depth = len(Path(dirpath).relative_to(base).parts)
+        dirnames[:] = [] if depth >= 3 else [d for d in dirnames if d not in SKIP_DIRS and not d.startswith((".", "_")) and not is_review_dir(d)]
+        for f in filenames:
+            p = Path(dirpath) / f
+            if p.suffix.lower() in IMAGE_EXT and not f.startswith("."):
+                r = rel(p)
+                found.append((0 if re.search(r"cover|封面", r, re.I) else 1, -p.stat().st_mtime, r))
+    return [r for _, _, r in sorted(found)[:300]]
+
+
+def publish_payload(video: Path, pub: dict, full=False) -> dict:
+    plats = load_platforms()
+    pd = publish_dir(video)
+    out = {"publish": pub, "platforms": plats, "final": compose(pub, plats), "auto": compose(pub, plats, False),
+           "videoRel": rel(video), "root": str(ROOT), "exists": (pd / "publish.json").exists(),
+           "jsonPath": str(pd / "publish.json"), "mdPath": str(pd / "publish.md"),
+           "extDir": str(HERE / "extension")}
+    if full:
+        out["video"] = {"rel": rel(video), "abs": str(video), "size": video.stat().st_size, **probe(video)}
+        out["images"] = nearby_images(video)
+    return out
+
+
+def save_publish(video: Path, pub: dict) -> dict:
+    pub["tags"] = norm_tags(pub.get("tags"))
+    if pub.get("status") != "confirmed":
+        pub["status"] = "draft"
+        pub.pop("confirmedAt", None)
+    elif not pub.get("confirmedAt"):
+        pub["confirmedAt"] = time.strftime("%Y-%m-%d %H:%M")
+    for st in (pub.get("platforms") or {}).values():
+        if isinstance(st, dict) and st.get("state") not in PUB_STATES:
+            st["state"] = ""
+    pd = publish_dir(video)
+    pd.mkdir(parents=True, exist_ok=True)
+    tmp = pd / "publish.json.tmp"
+    tmp.write_text(json.dumps(pub, ensure_ascii=False, indent=2), "utf-8")
+    tmp.replace(pd / "publish.json")
+    write_publish_md(video, pub, load_platforms())
+    return publish_payload(video, pub)
+
+
+def publish_status(video: Path) -> str:
+    f = publish_dir(video) / "publish.json"
+    if not f.exists():
+        return ""
+    try:
+        return "confirmed" if json.loads(f.read_text("utf-8")).get("status") == "confirmed" else "draft"
+    except Exception:
+        return "draft"
+
+
+def reveal(p: Path):
+    if sys.platform == "darwin":
+        subprocess.Popen(["open", "-R", str(p)])
+    elif os.name == "nt":
+        subprocess.Popen(["explorer", "/select,", str(p)])
+    else:
+        subprocess.Popen(["xdg-open", str(p.parent)])
+
+
 # ---------------------------------------------------------------- http
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
@@ -421,6 +664,18 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/shot":
                 v = safe_path(q["v"][0])
                 return self._file(review_dir(v) / Path(q["f"][0]).name)
+            if u.path == "/api/publish":
+                v = safe_path(q["v"][0])
+                if not v.is_file():
+                    raise FileNotFoundError(v)
+                return self._json(publish_payload(v, load_publish(v), full=True))
+            if u.path == "/file":  # cover pictures on the publish page; images inside the video folder only
+                p = safe_path(q["p"][0])
+                if p.suffix.lower() not in IMAGE_EXT:
+                    raise PermissionError(p)
+                return self._file(p)
+        except ValueError as e:
+            return self._json({"error": f"publish.json: {e}"}, 500)
         except PermissionError:
             return self._json({"error": "forbidden"}, 403)
         except (KeyError, FileNotFoundError, IndexError):
@@ -434,6 +689,17 @@ class Handler(BaseHTTPRequestHandler):
             v = safe_path(body["video"])
             if u.path.startswith("/api/asset"):
                 return self._json(post_asset(v, u.path, body))
+            if u.path == "/api/publish":
+                pub = body["publish"]
+                if body.get("lang") in TEXT:
+                    pub["lang"] = body["lang"]
+                return self._json(save_publish(v, pub))
+            if u.path == "/api/reveal":
+                p = safe_path(body["path"])
+                if not p.exists():
+                    return self._json({"error": "not found"}, 404)
+                reveal(p)
+                return self._json({"ok": True})
             data = load_comments(v)
             if body.get("lang") in TEXT:
                 data["lang"] = body["lang"]
