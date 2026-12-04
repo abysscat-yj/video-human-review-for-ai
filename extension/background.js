@@ -67,6 +67,24 @@ async function claim(sender) {
   return { token, platform: job.platform };
 }
 
+// A job's tab that is not on the upload page yet (the platform sent it to sign in first)
+async function peek(sender) {
+  const st = await load();
+  const token = st.tabs[sender.tab && sender.tab.id];
+  const job = token && st.jobs[token];
+  if (!job || job.claimed || job.done) return null;
+  return { token, platform: job.platform, pageUrl: job.pageUrl };
+}
+async function bounce(sender) {
+  const st = await load();
+  const token = st.tabs[sender.tab && sender.tab.id];
+  const job = token && st.jobs[token];
+  if (!job || job.claimed) return false;
+  job.bounces = (job.bounces || 0) + 1;
+  await save(st);
+  return job.bounces <= 3;
+}
+
 async function relayJob(token) {
   const st = await load();
   const job = st.jobs[token];
@@ -129,6 +147,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg.type === 'reload' && sender.tab && isLocal(sender.url)) { reply({ ok: true }); setTimeout(() => chrome.runtime.reload(), 100); return false; }
   const run = msg.type === 'start' ? start(msg, sender)
     : msg.type === 'job' ? claim(sender)
+    : msg.type === 'peek' ? peek(sender)
+    : msg.type === 'bounce' ? bounce(sender)
     : msg.type === 'relayJob' ? relayJob(msg.token)
     : msg.type === 'progress' ? progress(msg)
     : Promise.resolve(null);

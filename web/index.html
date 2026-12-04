@@ -281,7 +281,7 @@ const I18N = {
     pubFill: 'Fill in all platforms', pubFillTip: 'Opens each upload page in Chrome and puts in the video, covers, title, text and tags. It never presses publish.',
     pFillOne: 'Fill this one',
     fNoExt: d => `The publish-filler Chrome extension is not installed in this browser. Once: open <code>chrome://extensions</code>, turn on “Developer mode” (top right), click “Load unpacked” and choose <code>${d}</code>. Then reload this page.`,
-    fStarting: 'opening the upload page…', fPage: 'upload page open, reading the files…', fRunning: 'filling in…',
+    fStarting: 'opening the upload page…', fPage: 'upload page open, reading the files…', fRunning: 'filling in…', fLogin: 'not signed in: sign in on that tab, it then goes back to the upload page and fills in',
     fClosed: 'tab closed', fErr: e => `could not start: ${e}`,
     fDone: s => s || 'done — check it and press publish yourself',
     pubHandoff: p => `The publish info is final: ${p}. Please open each platform's upload page, upload the covers and fill in the title, description and tags exactly as written there (I will drop the video file in myself if you cannot). Do not press publish — tell me when everything is filled in and I will check and publish.`,
@@ -328,7 +328,7 @@ const I18N = {
     pubFill: '一键填到各平台', pubFillTip: '在 Chrome 里打开各平台的发布页，放好视频、封面，填好标题、简介、标签。不会点发布。',
     pFillOne: '只填这个',
     fNoExt: d => `这个浏览器还没装「发布填写」扩展。装一次就行：打开 <code>chrome://extensions</code>，打开右上角的「开发者模式」，点「加载已解压的扩展程序」，选 <code>${d}</code>，然后刷新这一页。`,
-    fStarting: '正在打开发布页…', fPage: '发布页打开了，正在读视频和封面…', fRunning: '正在填…',
+    fStarting: '正在打开发布页…', fPage: '发布页打开了，正在读视频和封面…', fRunning: '正在填…', fLogin: '这个平台没登录：请在打开的标签页里登录，登录后会自动回到发布页接着填',
     fClosed: '标签页关了', fErr: e => `没能开始：${e}`,
     fDone: s => s || '填好了，检查后自己点发布',
     pubHandoff: p => `发布信息定稿了，在 ${p}。请按里面每个平台写好的内容，去各平台的发布页上传封面、填好标题简介标签（视频文件你传不了的话我自己拖进去）。不要点发布，都填好了告诉我，我检查后自己发。`,
@@ -1184,6 +1184,7 @@ addEventListener('message', e => {
   const pid = m.platform, fs = (fillState[pid] = fillState[pid] || { steps: {} });
   if (m.status === 'page') setFill(pid, t('fPage'));
   else if (m.status === 'running') setFill(pid, t('fRunning'));
+  else if (m.status === 'login') setFill(pid, t('fLogin'), 'bad');
   else if (m.status === 'step') { fs.steps[m.step] = m.note; setFill(pid, Object.entries(fs.steps).map(([k, v]) => `${k} ${v}`).join(' · ')); }
   else if (m.status === 'closed') setFill(pid, t('fClosed'), 'bad');
   else if (m.status === 'done') {
