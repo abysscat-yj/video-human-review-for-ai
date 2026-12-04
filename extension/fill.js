@@ -100,6 +100,15 @@
     foot.style.cssText = 'margin-top:6px;color:#e0b04a';
     foot.textContent = finalNote || '不会点发布，填完请你检查后自己发。';
     p.append(foot);
+    // something failed and nothing is running: offer to start this platform over in this tab
+    if (!running && steps.some(s => s.status === 'fail')) {
+      const b = document.createElement('button');
+      b.textContent = '重试这个平台';
+      b.title = '重新打开这个发布页，从读视频开始再填一遍（页面问是否离开时选「离开」）';
+      b.style.cssText = 'margin-top:8px;padding:5px 12px;border:0;border-radius:6px;background:#3b7cff;color:#fff;font:inherit;cursor:pointer';
+      b.onclick = () => { b.disabled = true; b.textContent = '正在重来…'; send({ status: 'retry' }); };
+      p.append(b);
+    }
   }
   function mark(name, status, note = '') {
     let s = steps.find(x => x.name === name);
@@ -457,15 +466,20 @@
     send({ status: 'running' });
     const F = files || {};
     for (const [k, e] of Object.entries(errors || {})) mark(k === 'video' ? '读取视频' : '读取封面 ' + k, 'fail', e);
-    if (!F.video) { mark('视频', 'fail', '没读到视频文件'); }
-    try { await RUN[job.platform](job.texts || {}, F); }
-    catch (e) { mark('出错', 'fail', String((e && e.message) || e)); }
+    // without the video the upload page never shows its form, so there is nothing else to fill
+    if (!F.video) mark('视频', 'fail', '没读到视频，后面的都没填');
+    else {
+      try { await RUN[job.platform](job.texts || {}, F); }
+      catch (e) { mark('出错', 'fail', String((e && e.message) || e)); }
+    }
     back();
+    running = false;
     const bad = steps.filter(s => s.status === 'fail').map(s => s.name);
-    finalNote = bad.length ? `没填上：${bad.join('、')}。请手动补上，检查后自己点发布。` : '都填好了。请检查后自己点发布。';
+    finalNote = !bad.length ? '都填好了。请检查后自己点发布。'
+      : !F.video ? `没填上：${bad.join('、')}。处理好后点下面的「重试这个平台」。`
+      : `没填上：${bad.join('、')}。请手动补上，或点下面的「重试这个平台」重来；检查后自己点发布。`;
     render();
     send({ status: 'done', summary: finalNote, note: bad.join('、') });
-    running = false;
   }
 
   addEventListener('message', e => {
@@ -476,6 +490,15 @@
       steps.length = 0; mark('读取文件', 'run');
     }
     if (d.hcvFill === 'expect' && e.source === window && d.token === token) window.postMessage({ hcvFill: 'ack', token }, location.origin);
+    if (d.hcvFill === 'leave' && e.source === window && token && d.token === token) {
+      // start over: drop the page's "leave this page?" question, then go to the upload page
+      let u; try { u = new URL(d.url); } catch { return; }
+      if (u.origin !== location.origin) return;
+      window.onbeforeunload = null;
+      addEventListener('beforeunload', ev => ev.stopImmediatePropagation(), true);
+      location.replace(u.href);
+      return;
+    }
     if (!token || d.token !== token || e.origin !== extOrigin) return;
     if (d.hcvFill === 'loading') mark('读取文件', 'run', d.key === 'video' ? '视频' : '封面 ' + d.key);
     if (d.hcvFill === 'job') {

@@ -14,10 +14,19 @@
     try {
       const res = await fetch(f.url);
       if (!res.ok) throw new Error('HTTP ' + res.status);
-      const b = await res.blob();
-      files[f.key] = new File([b], f.name, { type: b.type || f.type });
+      // Read the body in pieces and build the file from them. res.blob() has Chrome spool a big
+      // download to disk, and that fails outright ("Failed to fetch") once the disk is nearly full.
+      const rd = res.body.getReader(), parts = [];
+      for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); }
+      const file = new File(parts, f.name, { type: res.headers.get('content-type') || f.type });
+      // a Blob that Chrome could not store only fails when read; read its last bytes now
+      if (file.size) await file.slice(file.size - 1).arrayBuffer();
+      files[f.key] = file;
     } catch (e) {
-      errors[f.key] = String((e && e.message) || e);
+      const m = String((e && e.message) || e);
+      errors[f.key] = /could not be read|Failed to fetch|quota|NotReadable/i.test(m) && f.key === 'video'
+        ? 'Chrome 存不下这个视频，多半是电脑磁盘快满了（每个平台各要一份视频大小的空间）。清出空间后点下面的「重试这个平台」'
+        : m;
     }
   }
   post({ hcvFill: 'job', job: { platform: job.platform, texts: job.texts }, files, errors });

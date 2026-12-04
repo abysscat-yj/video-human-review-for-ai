@@ -31,28 +31,48 @@ async function start(msg, sender) {
       if (p) files.push({ key: ratio, url: origin + '/file?p=' + encodeURIComponent(p), name: base(p), type: /\.png$/i.test(p) ? 'image/png' : 'image/jpeg' });
     }
     const token = crypto.randomUUID();
-    const tab = await chrome.tabs.create({ url: pl.url, active: opened.length === 0 });
+    // a tab already open for this platform and video is reused, so a second click does not
+    // leave the stuck or half-filled one behind
+    let tab = null;
+    for (const [old, j] of Object.entries(st.jobs)) {
+      if (j.platform !== pl.id || j.video !== d.videoRel) continue;
+      const t = await chrome.tabs.get(j.tab).catch(() => null);
+      delete st.jobs[old]; if (st.tabs[j.tab] === old) delete st.tabs[j.tab];
+      if (t && !tab) { tab = t; await goTo(t.id, pl.url); if (opened.length === 0) chrome.tabs.update(t.id, { active: true }).catch(() => {}); }
+    }
+    const reused = !!tab;
+    if (!tab) tab = await chrome.tabs.create({ url: pl.url, active: opened.length === 0 });
     st.jobs[token] = {
       token, platform: pl.id, name: L(pl.name, lang), pageUrl: pl.url,
       texts: d.final[pl.id] || {}, files, reviewTab: sender.tab.id, video: d.videoRel,
       tab: tab.id, claimed: false, created: Date.now(),
     };
     st.tabs[tab.id] = token;
-    opened.push({ platform: pl.id, tab: tab.id });
+    opened.push({ platform: pl.id, tab: tab.id, reused });
   }
   await save(st);
   if (opened.length) {
     try {
       // tabs join the review tab's group when it has one, otherwise get a group of their own
       const own = sender.tab.groupId;
-      if (own !== undefined && own !== -1) await chrome.tabs.group({ tabIds: opened.map(o => o.tab), groupId: own });
+      const fresh = opened.filter(o => !o.reused).map(o => o.tab);
+      if (!fresh.length) {}
+      else if (own !== undefined && own !== -1) await chrome.tabs.group({ tabIds: fresh, groupId: own });
       else {
-        const groupId = await chrome.tabs.group({ tabIds: opened.map(o => o.tab) });
+        const groupId = await chrome.tabs.group({ tabIds: fresh });
         await chrome.tabGroups.update(groupId, { title: (lang === 'zh' ? '发布 · ' : 'Publish · ') + base(d.videoRel).replace(/\.[^.]+$/, ''), color: 'blue' });
       }
     } catch (e) { /* grouping is only a convenience */ }
   }
   return { ok: true, opened };
+}
+
+// Send a tab of ours back to an upload page. Upload pages ask "leave this page?" once a video
+// is in, which silently holds back a navigation started from here, so the page's own script
+// turns that question off and navigates; a page without our script is navigated from here.
+async function goTo(tabId, url) {
+  const ok = await chrome.tabs.sendMessage(tabId, { type: 'leave', url }).catch(() => false);
+  if (!ok) await chrome.tabs.update(tabId, { url }).catch(() => {});
 }
 
 async function claim(sender) {
@@ -126,6 +146,15 @@ async function progress(msg) {
   if (!job) return null;
   if (msg.status === 'focus') { wantFocus(job.tab); return true; }
   if (msg.status === 'release') { dropFocus(job.tab); return true; }
+  if (msg.status === 'retry') {
+    // start this platform over in the same tab: the reloaded page claims the job again
+    dropFocus(job.tab);
+    job.claimed = false; job.done = false; job.bounces = 0;
+    await save(st);
+    tell(job, { status: 'retry' });
+    await goTo(job.tab, job.pageUrl);
+    return true;
+  }
   tell(job, { status: msg.status, step: msg.step, note: msg.note, summary: msg.summary });
   if (msg.status === 'done') { job.done = true; await save(st); }
   return true;

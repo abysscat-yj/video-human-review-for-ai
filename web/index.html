@@ -1190,7 +1190,8 @@ addEventListener('message', e => {
   }
   if (m.hcvFill !== 'progress' || m.video !== pubData.videoRel) return;
   const pid = m.platform, fs = (fillState[pid] = fillState[pid] || { steps: {} });
-  if (m.status === 'page') setFill(pid, t('fPage'));
+  if (m.status === 'retry') { fs.steps = {}; setFill(pid, t('fStarting')); }
+  else if (m.status === 'page') setFill(pid, t('fPage'));
   else if (m.status === 'running') setFill(pid, t('fRunning'));
   else if (m.status === 'login') setFill(pid, t('fLogin'), 'bad');
   else if (m.status === 'step') { fs.steps[m.step] = m.note; setFill(pid, Object.entries(fs.steps).map(([k, v]) => `${k} ${v}`).join(' · ')); }

@@ -6,6 +6,10 @@
   let r;
   try { r = await chrome.runtime.sendMessage({ type: 'peek' }); } catch { return; }
   if (!r || !r.pageUrl) return;
+  chrome.runtime.onMessage.addListener((m, _s, reply) => {
+    if (!m || m.type !== 'leave') return;
+    location.replace(m.url); reply(true);
+  });
 
   const isLogin = () => {
     const u = new URL(location.href);

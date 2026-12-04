@@ -6,6 +6,12 @@
   try { r = await chrome.runtime.sendMessage({ type: 'job' }); } catch { return; }
   if (!r || !r.token) return;
   const token = r.token;
+  // the worker asks this tab to start over (retry, or a second click on the publish page)
+  chrome.runtime.onMessage.addListener((m, _s, reply) => {
+    if (!m || m.type !== 'leave') return;
+    window.postMessage({ hcvFill: 'leave', token, url: m.url }, location.origin);
+    reply(true);
+  });
   const extOrigin = new URL(chrome.runtime.getURL('')).origin;
   let acked = false;
   addEventListener('message', e => {
