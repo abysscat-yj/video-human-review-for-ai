@@ -376,17 +376,37 @@
       // while the video uploads, a mask covers the cover cards; if the upload fails the page only
       // flashes "网络出错" and the mask stays for good, so watch for that instead of waiting an hour
       const busy = () => R.querySelector('.vertical-mask-layer') || leafText(R, /^正在处理文件/).length;
-      let failed = false, lastPct = '', lastMove = Date.now();
-      const ready = await waitFor(() => {
-        if (leafText(R, /网络出错|上传失败/).length) failed = true;
-        const pct = (leafText(R, /^\d+%$/)[0] || {}).textContent || '';
-        const working = pct || leafText(R, /^(取消上传|正在处理文件.*|上传中.*)$/).length;
-        if (pct !== lastPct || working) { lastPct = pct; lastMove = Date.now(); if (pct) wait('等视频传完 ' + pct); }
-        // a background tab may check only once a minute and miss the flash, so also: mask on, nothing moving for 3 minutes
-        if (busy() && !working && Date.now() - lastMove > 180000) failed = true;
-        return failed || (R.querySelector('.vertical-cover-wrap .edit-btn') && !busy());
-      }, LONG, 2000);
-      if (failed) throw new Error('视频号那边视频没传上（页面报过网络出错），请删掉视频重新上传，再自己换封面');
+      const findVideoInput = () => [...R.querySelectorAll('input[type=file]')].find(i => /video/.test(i.accept));
+      // what you would do by hand after a failed upload: 删除, confirm, put the video in again
+      const reupload = async () => {
+        await front();
+        const del = need(await waitFor(() => leafText(R, /^删除$/).find(e => e.closest('.media-opr')) || leafText(R, /^(删除|取消上传)$/)[0], 10000), '「删除」');
+        press(del); del.click();
+        const yes = await waitFor(() => [...R.querySelectorAll('.confirm-del, .dialog-wrap, .weui-desktop-popover, .weui-desktop-dialog')].filter(vis)
+          .flatMap(d => [...d.querySelectorAll('button')]).find(b => vis(b) && /^(删除|确定|确认|取消上传)$/.test(b.innerText.trim())), 5000);
+        if (yes) yes.click();
+        need(await waitFor(() => findVideoInput() && !leafText(R, /^(删除|取消上传)$/).length, 15000), '删掉后的视频上传框');
+        await putVideo(F.video, findVideoInput, () => leafText(R, /^(删除|取消上传|\d+%|正在处理文件.*|上传中.*)$/).length, W);
+        back();
+      };
+      let ready = null;
+      for (let attempt = 0; ; attempt++) {
+        let failed = false, lastPct = '', lastMove = Date.now();
+        ready = await waitFor(() => {
+          if (leafText(R, /网络出错|上传失败/).length) failed = true;
+          const pct = (leafText(R, /^\d+%$/)[0] || {}).textContent || '';
+          const working = pct || leafText(R, /^(取消上传|正在处理文件.*|上传中.*)$/).length;
+          if (pct !== lastPct || working) { lastPct = pct; lastMove = Date.now(); if (pct) wait('等视频传完 ' + pct + (attempt ? `（第 ${attempt + 1} 次上传）` : '')); }
+          // a background tab may check only once a minute and miss the flash, so also: mask on, nothing moving for 3 minutes
+          if (busy() && !working && Date.now() - lastMove > 180000) failed = true;
+          return failed || (R.querySelector('.vertical-cover-wrap .edit-btn') && !busy());
+        }, LONG, 2000);
+        if (!failed) break;
+        // several big uploads at once can make this one fail at the very end ("网络出错")
+        if (attempt >= 2) throw new Error('视频号那边视频传了 3 次都没传上（页面报网络出错），请删掉视频自己重新上传，或少开几个平台后点「重试这个平台」');
+        wait(`视频号报上传失败，删掉视频重传（第 ${attempt + 2} 次）`);
+        await reupload();
+      }
       need(ready, '封面入口');
       // right after processing the page swaps in its own default covers once more, which would
       // overwrite ours: wait until the card pictures stop changing

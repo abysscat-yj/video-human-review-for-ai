@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Video Human Review · Publish Filler",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Fills the upload pages of Bilibili, Xiaohongshu, WeChat Channels and Douyin from the review tool's publish page. It never presses publish.",
   "permissions": [
     "storage",
