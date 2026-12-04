@@ -7,10 +7,15 @@ addEventListener('message', e => {
   if (e.source !== window || !d) return;
   if (d.hcvFill === 'reload') { chrome.runtime.sendMessage({ type: 'reload' }).catch(() => {}); return; }
   if (d.hcvFill !== 'start') return;
-  chrome.runtime.sendMessage({ type: 'start', video: d.video, platforms: d.platforms, lang: d.lang }, r => {
-    const err = chrome.runtime.lastError;
-    window.postMessage({ hcvFill: 'started', req: d.req, ...(r || {}), error: (r && r.error) || (err && err.message) || undefined }, location.origin);
-  });
+  try {
+    chrome.runtime.sendMessage({ type: 'start', video: d.video, platforms: d.platforms, lang: d.lang }, r => {
+      const err = chrome.runtime.lastError;
+      window.postMessage({ hcvFill: 'started', req: d.req, ...(r || {}), error: (r && r.error) || (err && err.message) || undefined }, location.origin);
+    });
+  } catch (e) {
+    // the extension was reloaded since this page opened: this copy of the script is cut off
+    window.postMessage({ hcvFill: 'started', req: d.req, error: 'extension was reloaded, refresh this page and click again', reloaded: true }, location.origin);
+  }
 });
 
 chrome.runtime.onMessage.addListener(m => {
